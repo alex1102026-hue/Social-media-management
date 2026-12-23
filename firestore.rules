@@ -1,0 +1,358 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'rh11.4.20210@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalInt(data, key) {
+      return !(key in data) || data[key] is int;
+    }
+
+    function isValidPlatform(p) {
+      return p in ['TELEGRAM', 'FACEBOOK', 'WHATSAPP'];
+    }
+
+    function isValidConnectionStatus(s) {
+      return s in [
+        'LINK_ADDED',
+        'NOT_CONNECTED',
+        'CONNECTION_REQUIRED',
+        'CONNECTED',
+        'API_UNSUPPORTED',
+        'PERMISSION_REQUIRED',
+        'PUBLISHING_AVAILABLE',
+        'MANUAL_PUBLISHING_ONLY',
+        'CONNECTION_ERROR'
+      ];
+    }
+
+    function isValidPostStatus(s) {
+      return s in [
+        'DRAFT',
+        'SCHEDULED',
+        'QUEUED',
+        'PROCESSING',
+        'PUBLISHED_API',
+        'PUBLISHED_MANUAL',
+        'FAILED',
+        'MANUAL_ACTION_REQUIRED',
+        'UNSUPPORTED',
+        'CANCELLED'
+      ];
+    }
+
+    function isValidRecurrence(r) {
+      return r in ['ONCE', 'DAILY', 'WEEKLY', 'MONTHLY'];
+    }
+
+    function isValidMediaType(m) {
+      return m in ['NONE', 'IMAGE', 'VIDEO'];
+    }
+
+    function isValidRole(r) {
+      return r in ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'EDITOR', 'VIEWER'];
+    }
+
+    function isValidPlan(p) {
+      return p in ['FREE', 'BASIC', 'PRO', 'ENTERPRISE'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptionalString(data, 'photoUrl', 1000) &&
+        isValidRole(data.role) &&
+        isValidPlan(data.plan) &&
+        data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80 &&
+        data.queuePaused is bool &&
+        data.twoFactorEnabled is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSocialGroup(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidPlatform(data.platform) &&
+        data.groupUrl is string && data.groupUrl.size() >= 1 && data.groupUrl.size() <= 500 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalString(data, 'telegramChatId', 120) &&
+        isValidConnectionStatus(data.connectionStatus) &&
+        data.publishingCapability is string && data.publishingCapability.size() >= 1 && data.publishingCapability.size() <= 300 &&
+        data.botVerified is bool &&
+        isOptionalInt(data, 'memberCountHint') &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConnectedAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidPlatform(data.platform) &&
+        data.accountLabel is string && data.accountLabel.size() >= 1 && data.accountLabel.size() <= 120 &&
+        isOptionalString(data, 'handleOrId', 120) &&
+        isValidConnectionStatus(data.connectionStatus) &&
+        data.eligibilityStatus is string && data.eligibilityStatus.size() >= 1 && data.eligibilityStatus.size() <= 200 &&
+        data.capabilitiesSummary is string && data.capabilitiesSummary.size() >= 1 && data.capabilitiesSummary.size() <= 500 &&
+        (!('lastVerifiedAt' in data) || isValidTimestamp(data.lastVerifiedAt)) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSocialPost(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isOptionalString(data, 'title', 200) &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        isValidMediaType(data.mediaType) &&
+        isOptionalString(data, 'mediaLabel', 200) &&
+        isOptionalString(data, 'mediaUri', 1000) &&
+        data.platforms is list && data.platforms.size() <= 5 &&
+        (data.platforms.size() == 0 || data.platforms[0] is string) &&
+        data.groupIds is list && data.groupIds.size() <= 50 &&
+        (data.groupIds.size() == 0 || data.groupIds[0] is string) &&
+        data.groupNames is list && data.groupNames.size() <= 50 &&
+        (data.groupNames.size() == 0 || data.groupNames[0] is string) &&
+        isValidRecurrence(data.recurrence) &&
+        data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80 &&
+        isOptionalInt(data, 'scheduledAtMillis') &&
+        isValidPostStatus(data.status) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublishingJob(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+        isOptionalString(data, 'postTitle', 200) &&
+        data.postContentPreview is string && data.postContentPreview.size() >= 1 && data.postContentPreview.size() <= 500 &&
+        isValidMediaType(data.mediaType) &&
+        isValidPlatform(data.platform) &&
+        data.groupId is string && data.groupId.size() >= 1 && data.groupId.size() <= 128 &&
+        data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 120 &&
+        data.groupUrl is string && data.groupUrl.size() <= 500 &&
+        data.queuePosition is int && data.queuePosition >= 0 && data.queuePosition <= 100000 &&
+        data.scheduledAtMillis is int && data.scheduledAtMillis >= 0 &&
+        data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80 &&
+        isValidRecurrence(data.recurrence) &&
+        isValidPostStatus(data.status) &&
+        data.publishingSource in ['NONE', 'API_VERIFIED', 'MANUAL_CONFIRMED'] &&
+        isOptionalString(data, 'apiMessageId', 120) &&
+        isOptionalString(data, 'lastError', 500) &&
+        data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 20 &&
+        isOptionalInt(data, 'publishedAtMillis') &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        data.category in ['UPCOMING', 'PUBLISHED', 'FAILED', 'CONNECTION', 'PERMISSION', 'MANUAL_REMINDER', 'SECURITY', 'ANNOUNCEMENT'] &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.resourceType is string && data.resourceType.size() >= 1 && data.resourceType.size() <= 80 &&
+        isOptionalString(data, 'resourceId', 128) &&
+        isOptionalString(data, 'details', 500) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // 3. Admins marker collection (read self only; no client writes)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // 4. User Profile (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'plan', 'timezone', 'queuePaused', 'twoFactorEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'role', 'plan', 'timezone', 'queuePaused', 'twoFactorEnabled', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId) &&
+        // Prevent self-assigned privileged roles or paid plans on signup
+        (incoming().role == 'EDITOR' || isAdmin()) &&
+        (incoming().plan == 'FREE' || isAdmin());
+
+      allow update: if isValidId(userId) && (
+        (isOwner(userId) &&
+          isValidUserProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role == existing().role &&
+          incoming().plan == existing().plan &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'timezone', 'queuePaused', 'twoFactorEnabled', 'updatedAt'])) ||
+        (isAdmin() &&
+          isValidUserProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'role', 'plan', 'timezone', 'queuePaused', 'twoFactorEnabled', 'updatedAt']))
+      );
+
+      allow delete: if isAdmin();
+
+      // 5. Social Groups subcollection
+      match /groups/{groupId} {
+        allow get: if isValidId(groupId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(groupId) &&
+          incoming().keys().hasAll(['userId', 'name', 'platform', 'groupUrl', 'category', 'connectionStatus', 'publishingCapability', 'botVerified', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'platform', 'groupUrl', 'category', 'notes', 'telegramChatId', 'connectionStatus', 'publishingCapability', 'botVerified', 'memberCountHint', 'createdAt', 'updatedAt']) &&
+          isValidSocialGroup(incoming(), userId);
+
+        allow update: if isValidId(groupId) && isOwner(userId) &&
+          isValidSocialGroup(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'platform', 'groupUrl', 'category', 'notes', 'telegramChatId', 'connectionStatus', 'publishingCapability', 'botVerified', 'memberCountHint', 'updatedAt']);
+
+        allow delete: if isValidId(groupId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 6. Connected Accounts subcollection (no raw tokens/secrets allowed)
+      match /connected_accounts/{accountId} {
+        allow get: if isValidId(accountId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(accountId) &&
+          incoming().keys().hasAll(['userId', 'platform', 'accountLabel', 'connectionStatus', 'eligibilityStatus', 'capabilitiesSummary', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'platform', 'accountLabel', 'handleOrId', 'connectionStatus', 'eligibilityStatus', 'capabilitiesSummary', 'lastVerifiedAt', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidConnectedAccount(incoming(), userId);
+
+        allow update: if isValidId(accountId) && isOwner(userId) &&
+          isValidConnectedAccount(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'accountLabel', 'handleOrId', 'connectionStatus', 'eligibilityStatus', 'capabilitiesSummary', 'lastVerifiedAt', 'notes', 'updatedAt']);
+
+        allow delete: if isValidId(accountId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 7. Social Posts subcollection
+      match /posts/{postId} {
+        allow get: if isValidId(postId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(postId) &&
+          incoming().keys().hasAll(['userId', 'content', 'mediaType', 'platforms', 'groupIds', 'groupNames', 'recurrence', 'timezone', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'content', 'mediaType', 'mediaLabel', 'mediaUri', 'platforms', 'groupIds', 'groupNames', 'recurrence', 'timezone', 'scheduledAtMillis', 'status', 'createdAt', 'updatedAt']) &&
+          isValidSocialPost(incoming(), userId);
+
+        allow update: if isValidId(postId) && isOwner(userId) &&
+          isValidSocialPost(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'mediaType', 'mediaLabel', 'mediaUri', 'platforms', 'groupIds', 'groupNames', 'recurrence', 'timezone', 'scheduledAtMillis', 'status', 'updatedAt']);
+
+        allow delete: if isValidId(postId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 8. Publishing Jobs subcollection
+      match /publishing_jobs/{jobId} {
+        allow get: if isValidId(jobId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(jobId) &&
+          incoming().keys().hasAll(['userId', 'postId', 'postContentPreview', 'mediaType', 'platform', 'groupId', 'groupName', 'groupUrl', 'queuePosition', 'scheduledAtMillis', 'timezone', 'recurrence', 'status', 'publishingSource', 'retryCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'postId', 'postTitle', 'postContentPreview', 'mediaType', 'platform', 'groupId', 'groupName', 'groupUrl', 'queuePosition', 'scheduledAtMillis', 'timezone', 'recurrence', 'status', 'publishingSource', 'apiMessageId', 'lastError', 'retryCount', 'publishedAtMillis', 'createdAt', 'updatedAt']) &&
+          isValidPublishingJob(incoming(), userId) &&
+          // Never allow forging API_VERIFIED status on Facebook/WhatsApp
+          (incoming().publishingSource != 'API_VERIFIED' || incoming().platform == 'TELEGRAM');
+
+        allow update: if isValidId(jobId) && isOwner(userId) &&
+          isValidPublishingJob(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().postId == existing().postId &&
+          incoming().platform == existing().platform &&
+          incoming().groupId == existing().groupId &&
+          incoming().createdAt == existing().createdAt &&
+          (incoming().publishingSource != 'API_VERIFIED' || incoming().platform == 'TELEGRAM') &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['queuePosition', 'scheduledAtMillis', 'timezone', 'recurrence', 'status', 'publishingSource', 'apiMessageId', 'lastError', 'retryCount', 'publishedAtMillis', 'updatedAt']);
+
+        allow delete: if isValidId(jobId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 9. Notifications subcollection
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+          incoming().keys().hasAll(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+          isValidNotification(incoming(), userId);
+
+        allow update: if isValidId(notificationId) && isOwner(userId) &&
+          isValidNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 10. Audit Logs subcollection (append-only)
+      match /audit_logs/{logId} {
+        allow get: if isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'actorEmail', 'action', 'resourceType', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt']) &&
+          isValidAuditLog(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

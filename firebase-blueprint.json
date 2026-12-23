@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Postmaster Pro user workspace profile, RBAC role, plan tier, and queue preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (private to owner/admin)." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "MODERATOR", "EDITOR", "VIEWER"] },
+        "plan": { "type": "string", "enum": ["FREE", "BASIC", "PRO", "ENTERPRISE"] },
+        "timezone": { "type": "string", "description": "IANA timezone ID." },
+        "queuePaused": { "type": "boolean", "description": "Whether the user's publishing queue is paused." },
+        "twoFactorEnabled": { "type": "boolean", "description": "2FA preparation status flag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "role", "plan", "timezone", "queuePaused", "twoFactorEnabled", "createdAt", "updatedAt"]
+    },
+    "SocialGroup": {
+      "title": "SocialGroup",
+      "description": "Saved social media group destination with honest connection and capability status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TELEGRAM", "FACEBOOK", "WHATSAPP"] },
+        "groupUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "notes": { "type": "string" },
+        "telegramChatId": { "type": "string" },
+        "connectionStatus": {
+          "type": "string",
+          "enum": ["LINK_ADDED", "NOT_CONNECTED", "CONNECTION_REQUIRED", "CONNECTED", "API_UNSUPPORTED", "PERMISSION_REQUIRED", "PUBLISHING_AVAILABLE", "MANUAL_PUBLISHING_ONLY", "CONNECTION_ERROR"]
+        },
+        "publishingCapability": { "type": "string" },
+        "botVerified": { "type": "boolean" },
+        "memberCountHint": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "platform", "groupUrl", "category", "connectionStatus", "publishingCapability", "botVerified", "createdAt", "updatedAt"]
+    },
+    "ConnectedAccount": {
+      "title": "ConnectedAccount",
+      "description": "Platform integration metadata. Never stores raw bot tokens, passwords, or API secrets.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["TELEGRAM", "FACEBOOK", "WHATSAPP"] },
+        "accountLabel": { "type": "string" },
+        "handleOrId": { "type": "string" },
+        "connectionStatus": { "type": "string" },
+        "eligibilityStatus": { "type": "string" },
+        "capabilitiesSummary": { "type": "string" },
+        "lastVerifiedAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "accountLabel", "connectionStatus", "eligibilityStatus", "capabilitiesSummary", "createdAt", "updatedAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Created or scheduled post targeting one or more groups.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["NONE", "IMAGE", "VIDEO"] },
+        "mediaLabel": { "type": "string" },
+        "mediaUri": { "type": "string" },
+        "platforms": { "type": "array" },
+        "groupIds": { "type": "array" },
+        "groupNames": { "type": "array" },
+        "recurrence": { "type": "string", "enum": ["ONCE", "DAILY", "WEEKLY", "MONTHLY"] },
+        "timezone": { "type": "string" },
+        "scheduledAtMillis": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "SCHEDULED", "QUEUED", "PROCESSING", "PUBLISHED_API", "PUBLISHED_MANUAL", "FAILED", "MANUAL_ACTION_REQUIRED", "UNSUPPORTED", "CANCELLED"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "content", "mediaType", "platforms", "groupIds", "groupNames", "recurrence", "timezone", "status", "createdAt", "updatedAt"]
+    },
+    "PublishingJob": {
+      "title": "PublishingJob",
+      "description": "Per-destination publishing job distinguishing verified API delivery from manual confirmation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "postId": { "type": "string" },
+        "postTitle": { "type": "string" },
+        "postContentPreview": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["NONE", "IMAGE", "VIDEO"] },
+        "platform": { "type": "string", "enum": ["TELEGRAM", "FACEBOOK", "WHATSAPP"] },
+        "groupId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "groupUrl": { "type": "string" },
+        "queuePosition": { "type": "integer" },
+        "scheduledAtMillis": { "type": "integer" },
+        "timezone": { "type": "string" },
+        "recurrence": { "type": "string", "enum": ["ONCE", "DAILY", "WEEKLY", "MONTHLY"] },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "SCHEDULED", "QUEUED", "PROCESSING", "PUBLISHED_API", "PUBLISHED_MANUAL", "FAILED", "MANUAL_ACTION_REQUIRED", "UNSUPPORTED", "CANCELLED"]
+        },
+        "publishingSource": { "type": "string", "enum": ["NONE", "API_VERIFIED", "MANUAL_CONFIRMED"] },
+        "apiMessageId": { "type": "string" },
+        "lastError": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "publishedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "postId", "postContentPreview", "mediaType", "platform", "groupId", "groupName", "groupUrl", "queuePosition", "scheduledAtMillis", "timezone", "recurrence", "status", "publishingSource", "retryCount", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification for publishing outcomes, reminders, and security events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["UPCOMING", "PUBLISHED", "FAILED", "CONNECTION", "PERMISSION", "MANUAL_REMINDER", "SECURITY", "ANNOUNCEMENT"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "category", "read", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only security and publishing audit event log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorEmail", "action", "resourceType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user workspace profile and RBAC role metadata."
+    },
+    "/users/{userId}/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/SocialGroup" },
+      "description": "User's saved social media group destinations."
+    },
+    "/users/{userId}/connected_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ConnectedAccount" },
+      "description": "User's platform integration readiness and verification records (no secrets)."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "User's drafted, scheduled, and published posts."
+    },
+    "/users/{userId}/publishing_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/PublishingJob" },
+      "description": "Per-group publishing queue jobs and delivery audit status."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User's notification feed."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only user activity and security audit logs."
+    }
+  }
+}

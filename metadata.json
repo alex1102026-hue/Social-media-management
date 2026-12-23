@@ -1,0 +1,6 @@
+{
+  "name": "Postmaster Pro",
+  "description": "Social media group management, post scheduling, Telegram Bot publishing, and manual publishing workflow SaaS app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
